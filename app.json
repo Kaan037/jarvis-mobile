@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "JARVIS Mobile",
+    "slug": "jarvis-mobile",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kaan037.jarvismobile"
+    },
+    "android": {
+      "package": "com.kaan037.jarvismobile",
+      "permissions": ["RECORD_AUDIO", "POST_NOTIFICATIONS"]
+    },
+    "plugins": [
+      "expo-sqlite",
+      ["expo-notifications", { "defaultChannel": "jarvis-reminders" }]
+    ]
+  }
+}
