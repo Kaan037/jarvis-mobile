@@ -16,9 +16,18 @@ import * as Device from "expo-device";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import { deleteNote, getNotes, initDatabase, JarvisNote, saveNote } from "./src/storage/database";
 
+function formatMemory(bytes: number | null): string {
+  if (bytes === null || !Number.isFinite(bytes) || bytes <= 0) return "Bu cihazda okunamadı";
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
+}
+
 export default function App() {
   const [ready, setReady] = useState(false);
   const [deviceLabel, setDeviceLabel] = useState("Cihaz bilgisi alınıyor");
+  const [osLabel, setOsLabel] = useState("—");
+  const [ramLabel, setRamLabel] = useState("Ölçülüyor...");
+  const [appMemoryLabel, setAppMemoryLabel] = useState("—");
+  const [cpuLabel, setCpuLabel] = useState("Bilinmiyor");
   const [notes, setNotes] = useState<JarvisNote[]>([]);
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
@@ -26,14 +35,32 @@ export default function App() {
   const refreshNotes = async () => setNotes(await getNotes());
 
   useEffect(() => {
-    initDatabase()
-      .then(async () => {
+    const start = async () => {
+      try {
+        await initDatabase();
         const model = [Device.manufacturer, Device.modelName].filter(Boolean).join(" ");
         setDeviceLabel(model || "Android / iOS cihazı");
+        setOsLabel([Device.osName, Device.osVersion].filter(Boolean).join(" ") || "Bilinmiyor");
+        setRamLabel(formatMemory(Device.totalMemory));
+        setCpuLabel(Device.supportedCpuArchitectures?.join(", ") || "Bilgi alınamadı");
+        if (Platform.OS === "android") {
+          try {
+            const maxMemory = await Device.getMaxMemoryAsync();
+            setAppMemoryLabel(formatMemory(maxMemory));
+          } catch {
+            setAppMemoryLabel("Android uygulama sınırı okunamadı");
+          }
+        } else {
+          setAppMemoryLabel("Bu platformda sunulmuyor");
+        }
         await refreshNotes();
         setReady(true);
-      })
-      .catch(() => setDeviceLabel("Yerel veritabanı başlatılamadı"));
+      } catch {
+        setDeviceLabel("Yerel veritabanı başlatılamadı");
+        setRamLabel("Ölçüm yapılamadı");
+      }
+    };
+    void start();
   }, []);
 
   const addNote = async () => {
@@ -55,8 +82,12 @@ export default function App() {
     Alert.alert("Not silinsin mi?", note.title, [
       { text: "Vazgeç", style: "cancel" },
       { text: "Sil", style: "destructive", onPress: async () => {
-        await deleteNote(note.id);
-        await refreshNotes();
+        try {
+          await deleteNote(note.id);
+          await refreshNotes();
+        } catch {
+          Alert.alert("Hata", "Not silinemedi.");
+        }
       }},
     ]);
   };
@@ -75,12 +106,21 @@ export default function App() {
             <View style={[styles.dot, !ready && styles.dotPending]} />
             <View style={styles.flex}><Text style={styles.cardTitle}>{ready ? "SİSTEM HAZIR" : "BAŞLATILIYOR"}</Text><Text style={styles.muted}>{ready ? "Yerel uygulama servisleri çalışıyor" : "Yerel hafıza hazırlanıyor..."}</Text></View>
           </View>
+
           <Text style={styles.section}>SİSTEM ÖZETİ</Text>
           <View style={styles.infoCard}>
-            <Text style={styles.label}>CİHAZ</Text><Text style={styles.value}>{deviceLabel}</Text>
             <Text style={styles.label}>YAPAY ZEKÂ MOTORU</Text><Text style={styles.value}>Henüz model yüklenmedi</Text>
-            <Text style={styles.label}>BAĞLANTI</Text><Text style={styles.value}>Yerel özellikler için hazır</Text>
             <Text style={styles.label}>YEREL HAFIZA</Text><Text style={styles.value}>{notes.length} kayıtlı not</Text>
+          </View>
+
+          <Text style={styles.section}>CİHAZ ANALİZİ</Text>
+          <View style={styles.infoCard}>
+            <Text style={styles.label}>MODEL</Text><Text style={styles.value}>{deviceLabel}</Text>
+            <Text style={styles.label}>İŞLETİM SİSTEMİ</Text><Text style={styles.value}>{osLabel}</Text>
+            <Text style={styles.label}>TOPLAM RAM</Text><Text style={styles.value}>{ramLabel}</Text>
+            <Text style={styles.label}>ANDROID UYGULAMA BELLEK SINIRI</Text><Text style={styles.value}>{appMemoryLabel}</Text>
+            <Text style={styles.label}>DESTEKLENEN CPU MİMARİLERİ</Text><Text style={styles.value}>{cpuLabel}</Text>
+            <Text style={styles.warning}>RAM değeri cihazın toplam belleğidir; tek başına kullanılabilir RAM miktarını veya belirli bir yapay zekâ modelinin çalışacağını garanti etmez.</Text>
           </View>
 
           <Text style={styles.section}>KİŞİSEL NOTLAR</Text>
@@ -88,7 +128,7 @@ export default function App() {
             <Text style={styles.muted}>Notların cihazındaki yerel SQLite veritabanına kaydedilir.</Text>
             <TextInput value={noteTitle} onChangeText={setNoteTitle} placeholder="Not başlığı" placeholderTextColor="#58718a" style={styles.input} maxLength={80} />
             <TextInput value={noteContent} onChangeText={setNoteContent} placeholder="Not içeriği..." placeholderTextColor="#58718a" style={[styles.input, styles.multiline]} multiline textAlignVertical="top" maxLength={4000} />
-            <Pressable style={styles.saveButton} onPress={addNote} disabled={!ready}>
+            <Pressable style={[styles.saveButton, !ready && styles.disabledButton]} onPress={addNote} disabled={!ready}>
               <Text style={styles.saveButtonText}>NOTU KAYDET</Text>
             </Pressable>
             {notes.length === 0 ? <Text style={styles.empty}>Henüz not yok.</Text> : notes.map((note) => (
@@ -126,6 +166,7 @@ const styles = StyleSheet.create({
   input:{backgroundColor:"#07101d",borderWidth:1,borderColor:"#203a53",borderRadius:10,color:"#e4f4ff",padding:13,fontSize:13,marginTop:14},
   multiline:{minHeight:96},
   saveButton:{backgroundColor:"#087db5",borderRadius:10,padding:15,alignItems:"center",marginTop:12},
+  disabledButton:{opacity:0.5},
   saveButtonText:{color:"#ffffff",fontSize:11,fontWeight:"800",letterSpacing:1.5},
   empty:{color:"#7895ae",fontSize:12,textAlign:"center",paddingVertical:20},
   note:{flexDirection:"row",alignItems:"flex-start",gap:12,borderTopWidth:1,borderTopColor:"#1a3045",paddingVertical:14,marginTop:8},
@@ -133,5 +174,6 @@ const styles = StyleSheet.create({
   noteContent:{color:"#9bb4c9",fontSize:12,lineHeight:18,marginTop:5},
   noteDate:{color:"#58718a",fontSize:9,marginTop:8},
   deleteText:{color:"#ff8d8d",fontSize:10,fontWeight:"700",padding:6},
+  warning:{color:"#7895ae",fontSize:10,lineHeight:15,marginTop:16},
   footnote:{color:"#536d84",fontSize:10,textAlign:"center",lineHeight:16,marginTop:22}
 });
