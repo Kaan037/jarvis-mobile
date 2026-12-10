@@ -59,7 +59,7 @@ export default function App() {
           setAppMemoryLabel("Bu platformda sunulmuyor");
         }
         await refreshNotes();
-        setModelDownloaded(isStarterModelDownloaded());
+        setModelDownloaded(await isStarterModelDownloaded());
         setReady(true);
       } catch {
         setDeviceLabel("Yerel veritabanı başlatılamadı");
@@ -96,9 +96,9 @@ export default function App() {
   const removeModel = () => {
     Alert.alert("Model silinsin mi?", "İndirilen GGUF dosyası cihazdan silinecek.", [
       { text: "Vazgeç", style: "cancel" },
-      { text: "Sil", style: "destructive", onPress: () => {
+      { text: "Sil", style: "destructive", onPress: async () => {
         try {
-          deleteStarterModel();
+          await deleteStarterModel();
           setModelDownloaded(false);
           setModelProgress(null);
         } catch {
