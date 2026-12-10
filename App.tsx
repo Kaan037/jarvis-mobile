@@ -160,7 +160,7 @@ export default function App() {
         const closingThink = output.lastIndexOf("</think>");
         if (closingThink >= 0) output = output.slice(closingThink + "</think>".length);
         output = output.replace(/<think>[\\s\\S]*?(?:<\\/think>|$)/gi, "");
-        output = output.replace(/<\\/?think>/gi, "").trim();
+        output = output.replace(/<\/?think>/gi, "").trim();
         return output;
       };
       const reply = await generateLocalReply(promptMessages, (token) => {
