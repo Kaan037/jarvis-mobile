@@ -1,1 +1,38 @@
-# jarvis-mobile
+# JARVIS MOBILE
+
+Android ve iOS için çevrimdışı çalışabilen kişisel yapay zekâ asistanı.
+
+## Durum
+Proje Expo + React Native + TypeScript temel iskeletiyle başlatıldı. İlk sürümde koyu temalı kontrol paneli ve cihaz üzerinde SQLite veri tabanı bulunur. Yerel LLM, ses tanıma ve seslendirme entegrasyonları henüz tamamlanmamıştır.
+
+## Gereksinimler
+- Node.js LTS
+- Git
+- Android Studio (Android yerel derleme için)
+- EAS hesabı (bulut APK derlemesi için)
+
+## Kurulum
+1. Depoyu bilgisayarına indir veya klonla.
+2. Proje klasöründe `npm install` çalıştır.
+3. `npx expo-doctor` ile bağımlılıkları kontrol et.
+4. Geliştirme sunucusu için `npx expo start` çalıştır.
+5. Native modüller eklendiğinde Android için `npx expo run:android` veya EAS kullan.
+
+## APK oluşturma
+EAS CLI kurulduktan ve hesabınla giriş yaptıktan sonra:
+```bash
+eas build --platform android --profile preview
+```
+Bu profil kurulabilir APK üretmek üzere ayarlanmıştır. İlk derleme öncesinde EAS proje bağlantısı ve Android paket ayarları kontrol edilmelidir.
+
+## iOS
+```bash
+eas build --platform ios --profile preview
+```
+iOS cihazına kurulum için Apple Developer hesabı, imzalama ve cihaz kaydı gerekebilir.
+
+## Gizlilik
+Konuşma ve hafıza verileri için SQLite cihaz içi veritabanı kullanılır. Henüz herhangi bir uzak LLM API'si tanımlanmamıştır.
+
+## İlerleme
+Ayrıntılı tamamlanan/kalan işler için [PROGRESS.md](./PROGRESS.md) dosyasına bakın.
