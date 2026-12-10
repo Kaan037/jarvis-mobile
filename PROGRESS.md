@@ -19,10 +19,12 @@
 
 ## Sıradaki işler
 - [ ] Cihaz RAM/depolama ölçümü ve model uygunluk testi.
-- [ ] llama.rn sürümünün Expo SDK 54 / React Native 0.81 ile native derleme doğrulaması.
-- [ ] Qwen3.5 mimarisinin seçilen llama.cpp sürümünde desteklendiğinin doğrulanması.
-- [ ] llama.rn native entegrasyonu, model yükleme/boşaltma ve hata yönetimi.
-- [ ] Sohbet ekranına gerçek akışlı model üretimi ve üretimi durdurma eklenmesi.
+- [x] llama.rn 0.13.0-rc.13 bağımlılığı ve Expo config plugin eklendi (native derleme hâlâ doğrulanmalı).
+- [x] CPU öncelikli llama.rn başlatma, model yükleme/boşaltma ve metin üretim servisi eklendi.
+- [x] Sohbet ekranı yerel modele bağlandı; token akışı ekrana aktarılıyor ve yanıt SQLite'a kaydediliyor.
+- [ ] Expo SDK 54 / React Native 0.81 ile gerçek Android native derlemesini doğrulama.
+- [ ] Qwen3.5 0.8B GGUF modelini fiziksel Android cihazda açıp yanıt üretimini doğrulama.
+- [ ] Üretimi durdurma ve bellek baskısı / uygulama arka planı yönetimi.
 - [ ] whisper.rn ses tanıma.
 - [ ] Piper / Sherpa-ONNX Türkçe seslendirme.
 - [ ] Not dışındaki görev, bildirim ve hatırlatıcı arayüzleri.
@@ -30,4 +32,4 @@
 - [ ] iOS imzalama ve cihaz testi.
 
 ## Test ve dürüstlük notu
-Son GitHub Actions çalışmasında npm kurulumu, TypeScript kontrolü ve Expo Doctor başarılı oldu. Henüz Android APK üretilmedi ve fiziksel cihazda test yapılmadı. Yerel LLM, Whisper ve TTS henüz uygulamaya bağlanmadı.
+Son değişikliklerle llama.rn native bağımlılığı eklendi. GitHub Actions yalnızca TypeScript ve Expo yapılandırma kontrollerini yapar; native Android derlemesi ve fiziksel cihaz testi henüz yapılmadı. Bu nedenle yerel model üretimi kod düzeyinde bağlandı, cihazda çalıştığı henüz kanıtlanmadı. Yerel LLM, Whisper ve TTS henüz uygulamaya bağlanmadı.
