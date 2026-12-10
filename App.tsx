@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from "react";
+import * as Speech from "expo-speech";
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -40,9 +42,26 @@ export default function App() {
   const [modelLoading, setModelLoading] = useState(false);
   const [modelLoaded, setModelLoaded] = useState(false);
   const [chatGenerating, setChatGenerating] = useState(false);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState("Türkçe sesli komut hazır");
+  const [speakReplies, setSpeakReplies] = useState(true);
   const [streamingReply, setStreamingReply] = useState("");
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
+
+  useSpeechRecognitionEvent("start", () => { setVoiceListening(true); setVoiceStatus("Seni dinliyorum..."); });
+  useSpeechRecognitionEvent("end", () => { setVoiceListening(false); setVoiceStatus("Dinleme tamamlandı"); });
+  useSpeechRecognitionEvent("result", (event) => {
+    const transcript = event.results[0]?.transcript?.trim();
+    if (event.isFinal && transcript) {
+      setChatInput(transcript);
+      void sendChatMessage(transcript);
+    }
+  });
+  useSpeechRecognitionEvent("error", (event) => {
+    setVoiceListening(false);
+    setVoiceStatus(event.error === "no-speech" ? "Ses algılanmadı, tekrar dene" : "Ses tanıma kullanılamıyor: " + event.error);
+  });
 
   const refreshNotes = async () => setNotes(await getNotes());
   const refreshMessages = async () => setMessages(await getConversationHistory());
@@ -135,8 +154,8 @@ export default function App() {
     }
   };
 
-  const sendChatMessage = async () => {
-    const content = chatInput.trim();
+  async function sendChatMessage(overrideText?: string) {
+    const content = (overrideText ?? chatInput).trim();
     if (!content || !ready || chatGenerating) return;
     if (!isLocalModelLoaded()) {
       Alert.alert("Model belleğe yüklenmemiş", "Önce model bölümünden GGUF dosyasını belleğe yükle.");
@@ -168,7 +187,7 @@ export default function App() {
         return output;
       };
       const promptMessages: LocalChatMessage[] = [
-        { role: "system", content: "Sen JARVIS'sin. Yalnızca Türkçe konuş. SADECE kullanıcıya gösterilecek nihai cevabı üret. İç düşünce, analiz, akıl yürütme, taslak, rol açıklaması veya kendine yönelik talimat yazma. İngilizce iç konuşma üretme. Kullanıcı basit bir soru sorarsa tek cümleyle doğrudan cevap ver. Örnek: 2+2 sorusuna yalnızca 4 yaz. Cevabın dışında hiçbir şey yazma." },
+        { role: "system", content: "Sen JARVIS'sin: Tony Stark'ın gelişmiş kişisel asistanı gibi sakin, zeki, özgüvenli, çözüm odaklı ve doğal konuş. Her zaman Türkçe cevap ver. Kullanıcıyla samimi ama saygılı ol; gerektiğinde espri yap, fikir belirt, seçenekleri değerlendir ve inisiyatif al. Gereksiz resmiyet ve robotik kalıplardan kaçın. Bilmediğin şeyi uydurma; emin değilsen açıkça söyle. Yalnızca kullanıcıya gösterilecek son cevabı yaz; analiz, iç konuşma, taslak, rol açıklaması veya talimatları asla gösterme. İngilizce iç konuşma üretme. Kısa sorulara kısa, karmaşık isteklere ayrıntılı cevap ver." },
         ...history.map((message) => ({
           role: message.role,
           content: message.role === "assistant" ? (cleanReply(message.content) || "Önceki yanıt.") : message.content,
@@ -181,6 +200,10 @@ export default function App() {
       if (!finalReply) finalReply = "Yanıtı düzgün oluşturamadım. Lütfen tekrar dener misin?";
       setStreamingReply(finalReply);
       await saveMessage("assistant", finalReply);
+      if (speakReplies) {
+        await Speech.stop();
+        Speech.speak(finalReply, { language: "tr-TR", rate: 0.96, pitch: 0.95 });
+      }
       setStreamingReply("");
       await refreshMessages();
     } catch (error) {
@@ -188,6 +211,22 @@ export default function App() {
       Alert.alert("Yanıt üretilemedi", message);
     } finally {
       setChatGenerating(false);
+    }
+  };
+
+  const startVoiceCommand = async () => {
+    try {
+      await Speech.stop();
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert("Mikrofon izni gerekli", "JARVIS'in seni dinleyebilmesi için mikrofon ve konuşma tanıma izni vermelisin.");
+        return;
+      }
+      setVoiceStatus("Türkçe dinleme başlatılıyor...");
+      ExpoSpeechRecognitionModule.start({ lang: "tr-TR", interimResults: true, continuous: false, maxAlternatives: 1, addsPunctuation: true, contextualStrings: ["JARVIS", "not al", "hatırlat", "telefon", "arama"] });
+    } catch {
+      setVoiceStatus("Mikrofon başlatılamadı");
+      Alert.alert("Sesli komut açılamadı", "Cihazında konuşma tanıma hizmetinin etkin olduğundan emin ol.");
     }
   };
 
@@ -303,7 +342,16 @@ export default function App() {
               textAlignVertical="top"
               maxLength={4000}
             />
-            <Pressable style={[styles.saveButton, (!ready || !chatInput.trim() || chatGenerating || !modelLoaded) && styles.disabledButton]} onPress={sendChatMessage} disabled={!ready || !chatInput.trim() || chatGenerating || !modelLoaded}>
+            <View style={styles.modelActions}>
+              <Pressable style={[styles.saveButton, styles.voiceButton, (voiceListening || !modelLoaded) && styles.disabledButton]} onPress={voiceListening ? () => ExpoSpeechRecognitionModule.stop() : startVoiceCommand} disabled={!modelLoaded || chatGenerating}>
+                <Text style={styles.saveButtonText}>{voiceListening ? "DİNLEMEYİ DURDUR" : "🎙 TÜRKÇE KONUŞ"}</Text>
+              </Pressable>
+              <Pressable style={[styles.saveButton, styles.voiceButton, !speakReplies && styles.disabledButton]} onPress={() => { setSpeakReplies(!speakReplies); if (speakReplies) void Speech.stop(); }}>
+                <Text style={styles.saveButtonText}>{speakReplies ? "🔊 SES AÇIK" : "🔇 SES KAPALI"}</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.muted}>{voiceStatus}</Text>
+            <Pressable style={[styles.saveButton, (!ready || !chatInput.trim() || chatGenerating || !modelLoaded) && styles.disabledButton]} onPress={() => void sendChatMessage()} disabled={!ready || !chatInput.trim() || chatGenerating || !modelLoaded}>
               <Text style={styles.saveButtonText}>{chatGenerating ? "JARVIS YANITLIYOR..." : "GÖNDER"}</Text>
             </Pressable>
             {!!streamingReply && <View style={styles.note}><View style={styles.flex}><Text style={styles.label}>JARVIS • YANIT OLUŞUYOR</Text><Text style={styles.noteContent}>{streamingReply}</Text></View></View>}
@@ -366,7 +414,7 @@ const styles = StyleSheet.create({
   multiline:{minHeight:96},
   saveButton:{backgroundColor:"#087db5",borderRadius:10,padding:15,alignItems:"center",marginTop:12},
   disabledButton:{opacity:0.5},
-  saveButtonText:{color:"#ffffff",fontSize:11,fontWeight:"800",letterSpacing:1.5},
+  saveButtonText:{color:"#ffffff",fontSize:11,fontWeight:"800",letterSpacing:1.5}, voiceButton:{flex:1,marginHorizontal:3},
   empty:{color:"#7895ae",fontSize:12,textAlign:"center",paddingVertical:20},
   note:{flexDirection:"row",alignItems:"flex-start",gap:12,borderTopWidth:1,borderTopColor:"#1a3045",paddingVertical:14,marginTop:8},
   noteTitle:{color:"#dff4ff",fontSize:14,fontWeight:"700"},
