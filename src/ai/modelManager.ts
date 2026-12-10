@@ -72,3 +72,8 @@ export async function downloadStarterModel(
 export async function deleteStarterModel(): Promise<void> {
   await FileSystem.deleteAsync(modelUri, { idempotent: true });
 }
+
+
+export function getStarterModelUri(): string {
+  return modelUri;
+}
