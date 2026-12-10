@@ -16,7 +16,8 @@ import * as Device from "expo-device";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import { clearConversationHistory, deleteNote, getConversationHistory, getNotes, initDatabase, JarvisMessage, JarvisNote, saveMessage, saveNote } from "./src/storage/database";
 import { STARTER_MODEL } from "./src/ai/modelCatalog";
-import { deleteStarterModel, downloadStarterModel, isStarterModelDownloaded } from "./src/ai/modelManager";
+import { deleteStarterModel, downloadStarterModel, getStarterModelUri, isStarterModelDownloaded } from "./src/ai/modelManager";
+import { generateLocalReply, isLocalModelLoaded, loadLocalModel, LocalChatMessage, unloadLocalModel } from "./src/ai/localInference";
 
 function formatMemory(bytes: number | null): string {
   if (bytes === null || !Number.isFinite(bytes) || bytes <= 0) return "Bu cihazda okunamadı";
@@ -36,6 +37,10 @@ export default function App() {
   const [modelDownloaded, setModelDownloaded] = useState(false);
   const [modelDownloading, setModelDownloading] = useState(false);
   const [modelProgress, setModelProgress] = useState<number | null>(null);
+  const [modelLoading, setModelLoading] = useState(false);
+  const [modelLoaded, setModelLoaded] = useState(false);
+  const [chatGenerating, setChatGenerating] = useState(false);
+  const [streamingReply, setStreamingReply] = useState("");
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
 
@@ -85,7 +90,7 @@ export default function App() {
           try {
             await downloadStarterModel(setModelProgress);
             setModelDownloaded(true);
-            Alert.alert("İndirme tamamlandı", "Model dosyası indirildi ve SHA-256 kontrolünden geçti. Sohbet motoruna henüz bağlanmadı.");
+            Alert.alert("İndirme tamamlandı", "Model dosyası indirildi ve SHA-256 kontrolünden geçti. Kullanmak için modeli belleğe yükle.");
           } catch (error) {
             const message = error instanceof Error ? error.message : "Model indirilemedi.";
             Alert.alert("İndirme hatası", message);
@@ -102,6 +107,8 @@ export default function App() {
       { text: "Vazgeç", style: "cancel" },
       { text: "Sil", style: "destructive", onPress: async () => {
         try {
+          if (isLocalModelLoaded()) await unloadLocalModel();
+          setModelLoaded(false);
           await deleteStarterModel();
           setModelDownloaded(false);
           setModelProgress(null);
@@ -112,19 +119,51 @@ export default function App() {
     ]);
   };
 
+  const loadModelIntoMemory = async () => {
+    if (!modelDownloaded || modelLoading) return;
+    setModelLoading(true);
+    try {
+      await loadLocalModel(getStarterModelUri());
+      setModelLoaded(true);
+      Alert.alert("Model hazır", "Yerel yapay zekâ modeli belleğe yüklendi. İlk yanıt biraz yavaş olabilir.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Model başlatılamadı.";
+      Alert.alert("Model yüklenemedi", message);
+      setModelLoaded(false);
+    } finally {
+      setModelLoading(false);
+    }
+  };
+
   const sendChatMessage = async () => {
     const content = chatInput.trim();
-    if (!content || !ready) return;
+    if (!content || !ready || chatGenerating) return;
+    if (!isLocalModelLoaded()) {
+      Alert.alert("Model belleğe yüklenmemiş", "Önce model bölümünden GGUF dosyasını belleğe yükle.");
+      return;
+    }
+    setChatGenerating(true);
+    setStreamingReply("");
     try {
       await saveMessage("user", content);
       setChatInput("");
       await refreshMessages();
-      Alert.alert(
-        "Mesaj kaydedildi",
-        "Mesajın cihazındaki yerel sohbet geçmişine kaydedildi. Yapay zekâ motoru henüz bağlanmadığı için JARVIS şu anda yanıt üretemiyor."
-      );
-    } catch {
-      Alert.alert("Hata", "Mesaj yerel hafızaya kaydedilemedi.");
+      const history = await getConversationHistory(12);
+      const promptMessages: LocalChatMessage[] = [
+        { role: "system", content: "Sen JARVIS adında, Türkçe konuşan, yardımsever ve açık sözlü bir kişisel asistansın. Yanıtlarını anlaşılır ve öz tut. Bilmediğin konularda bunu belirt." },
+        ...history.map((message) => ({ role: message.role, content: message.content } as LocalChatMessage)),
+      ];
+      const reply = await generateLocalReply(promptMessages, (token) => {
+        setStreamingReply((current) => current + token);
+      });
+      if (reply) await saveMessage("assistant", reply);
+      setStreamingReply("");
+      await refreshMessages();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Yerel model yanıt üretemedi.";
+      Alert.alert("Yanıt üretilemedi", message);
+    } finally {
+      setChatGenerating(false);
     }
   };
 
@@ -188,7 +227,7 @@ export default function App() {
 
           <Text style={styles.section}>SİSTEM ÖZETİ</Text>
           <View style={styles.infoCard}>
-            <Text style={styles.label}>YAPAY ZEKÂ MOTORU</Text><Text style={styles.value}>{modelDownloaded ? "GGUF dosyası cihazda — sohbet motoru henüz bağlanmadı" : "Henüz model indirilmedi"}</Text>
+            <Text style={styles.label}>YAPAY ZEKÂ MOTORU</Text><Text style={styles.value}>{modelLoaded ? "llama.rn modeli bellekte hazır" : modelDownloaded ? "Model dosyası indirildi, belleğe yüklenmeyi bekliyor" : "Henüz model indirilmedi"}</Text>
             <Text style={styles.label}>YEREL HAFIZA</Text><Text style={styles.value}>{notes.length} kayıtlı not</Text>
           </View>
 
@@ -196,7 +235,7 @@ export default function App() {
           <View style={styles.infoCard}>
             <Text style={styles.noteTitle}>{STARTER_MODEL.name}</Text>
             <Text style={styles.muted}>{STARTER_MODEL.quantization} • {STARTER_MODEL.sizeLabel} • {STARTER_MODEL.license}</Text>
-            <Text style={styles.warning}>Bu başlangıç modeli yalnızca metin GGUF dosyasıdır. İndirmek internet bağlantısı ve yaklaşık 563 MB boş alan gerektirir. İndirme sonrası sohbet çalışması için llama.rn native motoru ayrıca entegre edilmelidir.</Text>
+            <Text style={styles.warning}>Model dosyası yaklaşık 563 MB. İlk kullanımda belleğe yüklenmesi zaman alabilir. Motor CPU öncelikli ayarlarla başlatılır; gerçek performans ve cihaz uyumluluğu fiziksel test gerektirir.</Text>
             {modelDownloading ? (
               <View style={styles.progressWrap}>
                 <View style={styles.progressTrack}><View style={[styles.progressFill, { width: modelProgress === null ? "4%" : `${Math.round(modelProgress * 100)}%` }]} /></View>
@@ -204,7 +243,10 @@ export default function App() {
               </View>
             ) : modelDownloaded ? (
               <View style={styles.modelActions}>
-                <Text style={styles.modelReady}>MODEL DOSYASI DOĞRULANDI</Text>
+                <View style={styles.flex}>
+                  <Text style={styles.modelReady}>{modelLoaded ? "MODEL BELLEKTE HAZIR" : "MODEL DOSYASI DOĞRULANDI"}</Text>
+                  {!modelLoaded && <Pressable style={styles.saveButton} onPress={loadModelIntoMemory} disabled={modelLoading}><Text style={styles.saveButtonText}>{modelLoading ? "BELLEĞE YÜKLENİYOR..." : "MODELİ BELLEĞE YÜKLE"}</Text></Pressable>}
+                </View>
                 <Pressable onPress={removeModel}><Text style={styles.deleteText}>MODELİ SİL</Text></Pressable>
               </View>
             ) : (
@@ -226,7 +268,7 @@ export default function App() {
 
           <Text style={styles.section}>YEREL SOHBET HAFIZASI</Text>
           <View style={styles.infoCard}>
-            <Text style={styles.muted}>Mesajların SQLite veritabanında cihazında saklanır. Bu aşamada yapay zekâ yanıtı üretilmez; model motoru henüz entegre edilmedi.</Text>
+            <Text style={styles.muted}>Model belleğe yüklüyse yanıtlar cihaz üzerinde yerel olarak üretilir. İnternet bağlantısı gerekmez.</Text>
             <TextInput
               value={chatInput}
               onChangeText={setChatInput}
@@ -237,9 +279,10 @@ export default function App() {
               textAlignVertical="top"
               maxLength={4000}
             />
-            <Pressable style={[styles.saveButton, (!ready || !chatInput.trim()) && styles.disabledButton]} onPress={sendChatMessage} disabled={!ready || !chatInput.trim()}>
-              <Text style={styles.saveButtonText}>MESAJI YEREL KAYDET</Text>
+            <Pressable style={[styles.saveButton, (!ready || !chatInput.trim() || chatGenerating || !modelLoaded) && styles.disabledButton]} onPress={sendChatMessage} disabled={!ready || !chatInput.trim() || chatGenerating || !modelLoaded}>
+              <Text style={styles.saveButtonText}>{chatGenerating ? "JARVIS YANITLIYOR..." : "GÖNDER"}</Text>
             </Pressable>
+            {!!streamingReply && <View style={styles.note}><View style={styles.flex}><Text style={styles.label}>JARVIS • YANIT OLUŞUYOR</Text><Text style={styles.noteContent}>{streamingReply}</Text></View></View>}
             <View style={styles.modelActions}>
               <Text style={styles.muted}>{messages.length} son mesaj</Text>
               {messages.length > 0 && <Pressable onPress={clearChat}><Text style={styles.deleteText}>GEÇMİŞİ SİL</Text></Pressable>}
