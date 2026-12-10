@@ -2,7 +2,7 @@
   "expo": {
     "name": "JARVIS Mobile",
     "slug": "jarvis-mobile",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "default",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.kaan037.jarvismobile",
+      "versionCode": 2,
       "permissions": [
         "RECORD_AUDIO",
         "POST_NOTIFICATIONS"
