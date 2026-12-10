@@ -47,3 +47,6 @@ Notlar cihazdaki uygulama veritabanına kaydedilir. Uygulama kaldırılırsa vey
 
 ## Henüz hazır olmayan özellikler
 Çevrimdışı sohbet modeli, GGUF indirme/yükleme, mikrofonla konuşma, Türkçe sesli yanıt, akıllı hatırlatıcılar ve APK dağıtımı henüz tamamlanmamıştır.
+
+## Cihaz tanılama
+Uygulama, Expo Device API üzerinden cihaz modelini, işletim sistemi sürümünü, toplam RAM bilgisini ve desteklenen CPU mimarilerini göstermeye çalışır. Android'de ayrıca uygulamanın Java VM bellek sınırı okunur. Bu değerler cihazın boş RAM miktarı değildir ve tek başına bir GGUF modelinin çalışabilirliğini kanıtlamaz.
