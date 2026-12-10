@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import * as Device from "expo-device";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
-import { deleteNote, getNotes, initDatabase, JarvisNote, saveNote } from "./src/storage/database";
+import { clearConversationHistory, deleteNote, getConversationHistory, getNotes, initDatabase, JarvisMessage, JarvisNote, saveMessage, saveNote } from "./src/storage/database";
 import { STARTER_MODEL } from "./src/ai/modelCatalog";
 import { deleteStarterModel, downloadStarterModel, isStarterModelDownloaded } from "./src/ai/modelManager";
 
@@ -31,6 +31,8 @@ export default function App() {
   const [appMemoryLabel, setAppMemoryLabel] = useState("—");
   const [cpuLabel, setCpuLabel] = useState("Bilinmiyor");
   const [notes, setNotes] = useState<JarvisNote[]>([]);
+  const [messages, setMessages] = useState<JarvisMessage[]>([]);
+  const [chatInput, setChatInput] = useState("");
   const [modelDownloaded, setModelDownloaded] = useState(false);
   const [modelDownloading, setModelDownloading] = useState(false);
   const [modelProgress, setModelProgress] = useState<number | null>(null);
@@ -38,6 +40,7 @@ export default function App() {
   const [noteContent, setNoteContent] = useState("");
 
   const refreshNotes = async () => setNotes(await getNotes());
+  const refreshMessages = async () => setMessages(await getConversationHistory());
 
   useEffect(() => {
     const start = async () => {
@@ -59,6 +62,7 @@ export default function App() {
           setAppMemoryLabel("Bu platformda sunulmuyor");
         }
         await refreshNotes();
+        await refreshMessages();
         setModelDownloaded(await isStarterModelDownloaded());
         setReady(true);
       } catch {
@@ -103,6 +107,36 @@ export default function App() {
           setModelProgress(null);
         } catch {
           Alert.alert("Hata", "Model dosyası silinemedi.");
+        }
+      }},
+    ]);
+  };
+
+  const sendChatMessage = async () => {
+    const content = chatInput.trim();
+    if (!content || !ready) return;
+    try {
+      await saveMessage("user", content);
+      setChatInput("");
+      await refreshMessages();
+      Alert.alert(
+        "Mesaj kaydedildi",
+        "Mesajın cihazındaki yerel sohbet geçmişine kaydedildi. Yapay zekâ motoru henüz bağlanmadığı için JARVIS şu anda yanıt üretemiyor."
+      );
+    } catch {
+      Alert.alert("Hata", "Mesaj yerel hafızaya kaydedilemedi.");
+    }
+  };
+
+  const clearChat = () => {
+    Alert.alert("Sohbet geçmişi silinsin mi?", "Bu işlem yalnızca JARVIS sohbet kayıtlarını siler.", [
+      { text: "Vazgeç", style: "cancel" },
+      { text: "Sil", style: "destructive", onPress: async () => {
+        try {
+          await clearConversationHistory();
+          await refreshMessages();
+        } catch {
+          Alert.alert("Hata", "Sohbet geçmişi silinemedi.");
         }
       }},
     ]);
@@ -188,6 +222,37 @@ export default function App() {
             <Text style={styles.label}>ANDROID UYGULAMA BELLEK SINIRI</Text><Text style={styles.value}>{appMemoryLabel}</Text>
             <Text style={styles.label}>DESTEKLENEN CPU MİMARİLERİ</Text><Text style={styles.value}>{cpuLabel}</Text>
             <Text style={styles.warning}>RAM değeri cihazın toplam belleğidir; tek başına kullanılabilir RAM miktarını veya belirli bir yapay zekâ modelinin çalışacağını garanti etmez.</Text>
+          </View>
+
+          <Text style={styles.section}>YEREL SOHBET HAFIZASI</Text>
+          <View style={styles.infoCard}>
+            <Text style={styles.muted}>Mesajların SQLite veritabanında cihazında saklanır. Bu aşamada yapay zekâ yanıtı üretilmez; model motoru henüz entegre edilmedi.</Text>
+            <TextInput
+              value={chatInput}
+              onChangeText={setChatInput}
+              placeholder="JARVIS'e bir mesaj yaz..."
+              placeholderTextColor="#58718a"
+              style={[styles.input, styles.multiline]}
+              multiline
+              textAlignVertical="top"
+              maxLength={4000}
+            />
+            <Pressable style={[styles.saveButton, (!ready || !chatInput.trim()) && styles.disabledButton]} onPress={sendChatMessage} disabled={!ready || !chatInput.trim()}>
+              <Text style={styles.saveButtonText}>MESAJI YEREL KAYDET</Text>
+            </Pressable>
+            <View style={styles.modelActions}>
+              <Text style={styles.muted}>{messages.length} son mesaj</Text>
+              {messages.length > 0 && <Pressable onPress={clearChat}><Text style={styles.deleteText}>GEÇMİŞİ SİL</Text></Pressable>}
+            </View>
+            {messages.length === 0 ? <Text style={styles.empty}>Henüz sohbet kaydı yok.</Text> : messages.map((message) => (
+              <View key={message.id} style={styles.note}>
+                <View style={styles.flex}>
+                  <Text style={styles.label}>{message.role === "user" ? "SEN" : "JARVIS"}</Text>
+                  <Text style={styles.noteContent}>{message.content}</Text>
+                  <Text style={styles.noteDate}>{message.created_at}</Text>
+                </View>
+              </View>
+            ))}
           </View>
 
           <Text style={styles.section}>KİŞİSEL NOTLAR</Text>
