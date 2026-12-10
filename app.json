@@ -32,6 +32,13 @@
           "forceCxx20": true,
           "enableOpenCL": false
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "JARVIS sesli komutlarını algılamak için mikrofona erişir.",
+          "speechRecognitionPermission": "JARVIS konuşmalarını Türkçe metne dönüştürür."
+        }
       ]
     ]
   }
