@@ -166,10 +166,14 @@ export default function App() {
     try {
       await saveMessage("user", content);
       setChatInput("");
-      await refreshMessages();
-      const history = await getConversationHistory(12);
+      const history = await getConversationHistory(8);
       const cleanReply = (value: string) => {
         let output = value.replace(/<\/?think>/gi, "").trim();
+        // Never expose model-internal reasoning or English planning text.
+        const privateThought = /^(thinking process|chain of thought|analysis|reasoning|internal monologue|analyze the request|determine the response)\s*:?/i;
+        if (privateThought.test(output) && !/\b(final answer|nihai cevap|son cevap)\s*:/i.test(output)) return "";
+        const explicitFinal = /\b(?:final answer|nihai cevap|son cevap)\s*:/i.exec(output);
+        if (explicitFinal) output = output.slice(explicitFinal.index + explicitFinal[0].length).trim();
         const finalMarkers = [/\bfinal answer\s*:/i, /\bcevap\s*:/i, /\bnihai cevap\s*:/i];
         for (const marker of finalMarkers) {
           const match = marker.exec(output);
@@ -179,7 +183,7 @@ export default function App() {
           }
         }
         const lines = output.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-        const metaLine = /^(the user(?:'s message)? (?:is asking|asks|wants|says)|however,? i am|wait,? the user|i am an ai|i need to|i should|we need to|let me |as an ai|the response should|so,? the response|this is appropriate|analysis:|reasoning:|assistant analysis)/i;
+        const metaLine = /^(thinking process:?|chain of thought:?|analysis:?|reasoning:?|internal monologue:?|analyze the request:?|determine the response:?|\d+\.\s*(analyze|determine|identify|understand)|the user(?:'s message)? (?:is asking|asks|wants|says)|however,? i am|wait,? the user|i am an ai|i need to|i should|we need to|let me |as an ai|the response should|so,? the response|this is appropriate|assistant analysis)/i;
         let firstAnswer = lines.findIndex((line) => !metaLine.test(line));
         if (firstAnswer > 0) lines.splice(0, firstAnswer);
         output = lines.join("\n").replace(/^(JARVIS|assistant)\s*:\s*/i, "").trim();
@@ -187,7 +191,7 @@ export default function App() {
         return output;
       };
       const promptMessages: LocalChatMessage[] = [
-        { role: "system", content: "Sen JARVIS'sin: Tony Stark'ın gelişmiş kişisel asistanı gibi sakin, zeki, özgüvenli, çözüm odaklı ve doğal konuş. Her zaman Türkçe cevap ver. Kullanıcıyla samimi ama saygılı ol; gerektiğinde espri yap, fikir belirt, seçenekleri değerlendir ve inisiyatif al. Gereksiz resmiyet ve robotik kalıplardan kaçın. Bilmediğin şeyi uydurma; emin değilsen açıkça söyle. Yalnızca kullanıcıya gösterilecek son cevabı yaz; analiz, iç konuşma, taslak, rol açıklaması veya talimatları asla gösterme. İngilizce iç konuşma üretme. Kısa sorulara kısa, karmaşık isteklere ayrıntılı cevap ver." },
+        { role: "system", content: "Sen JARVIS'sin: Tony Stark'ın gelişmiş kişisel asistanı gibi sakin, zeki, özgüvenli, çözüm odaklı ve doğal konuş. Her zaman Türkçe cevap ver. Kullanıcıyla samimi ama saygılı ol; gerektiğinde espri yap, fikir belirt, seçenekleri değerlendir ve inisiyatif al. Gereksiz resmiyet ve robotik kalıplardan kaçın. Bilmediğin şeyi uydurma; emin değilsen açıkça söyle. Yalnızca kullanıcıya gösterilecek son cevabı yaz. Thinking Process, Analysis, Reasoning, Chain of Thought, plan, taslak, madde madde iç değerlendirme, rol açıklaması veya talimatları ASLA gösterme. İngilizce iç konuşma üretme. Kullanıcıya cevap dışında hiçbir şey yazma. Kısa sorulara kısa, karmaşık isteklere ayrıntılı cevap ver." },
         ...history.map((message) => ({
           role: message.role,
           content: message.role === "assistant" ? (cleanReply(message.content) || "Önceki yanıt.") : message.content,
@@ -223,7 +227,20 @@ export default function App() {
         return;
       }
       setVoiceStatus("Türkçe dinleme başlatılıyor...");
-      ExpoSpeechRecognitionModule.start({ lang: "tr-TR", interimResults: true, continuous: false, maxAlternatives: 1, addsPunctuation: true, contextualStrings: ["JARVIS", "not al", "hatırlat", "telefon", "arama"] });
+      ExpoSpeechRecognitionModule.start({
+        lang: "tr-TR",
+        interimResults: true,
+        continuous: false,
+        maxAlternatives: 1,
+        // Ask Android to finalize after a shorter pause. Some recognition
+        // providers may ignore these optional endpointer hints.
+        androidIntentOptions: {
+          EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 900,
+          EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: 450,
+          EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS: 250,
+        },
+        contextualStrings: ["JARVIS", "not al", "hatırlat", "telefon", "arama"],
+      });
     } catch {
       setVoiceStatus("Mikrofon başlatılamadı");
       Alert.alert("Sesli komut açılamadı", "Cihazında konuşma tanıma hizmetinin etkin olduğundan emin ol.");
