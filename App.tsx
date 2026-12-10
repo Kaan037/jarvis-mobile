@@ -150,8 +150,8 @@ export default function App() {
       await refreshMessages();
       const history = await getConversationHistory(12);
       const cleanReply = (value: string) => {
-        let output = value.replace(/<\\/?think>/gi, "").trim();
-        const finalMarkers = [/\\bfinal answer\\s*:/i, /\\bcevap\\s*:/i, /\\bnihai cevap\\s*:/i];
+        let output = value.replace(/<\/?think>/gi, "").trim();
+        const finalMarkers = [/\bfinal answer\s*:/i, /\bcevap\s*:/i, /\bnihai cevap\s*:/i];
         for (const marker of finalMarkers) {
           const match = marker.exec(output);
           if (match) {
@@ -159,11 +159,11 @@ export default function App() {
             break;
           }
         }
-        const lines = output.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+        const lines = output.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
         const metaLine = /^(the user is asking|the user wants|the user's request|i need to|i should|we need to|let me |as an ai|analysis:|reasoning:|assistant analysis)/i;
         let firstAnswer = lines.findIndex((line) => !metaLine.test(line));
         if (firstAnswer > 0) lines.splice(0, firstAnswer);
-        output = lines.join("\\n").replace(/^(JARVIS|assistant)\\s*:\\s*/i, "").trim();
+        output = lines.join("\n").replace(/^(JARVIS|assistant)\s*:\s*/i, "").trim();
         if (/^(the user is asking|the user wants|i need to|i should|we need to|let me )/i.test(output)) return "";
         return output;
       };
