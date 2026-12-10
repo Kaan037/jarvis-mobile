@@ -58,3 +58,31 @@ export async function deleteAllLocalData(): Promise<void> {
   const db = await initDatabase();
   await db.execAsync("DELETE FROM conversations; DELETE FROM memories; DELETE FROM notes; DELETE FROM reminders;");
 }
+
+export type JarvisNote = {
+  id: number;
+  title: string;
+  content: string;
+  created_at: string;
+};
+
+export async function saveNote(title: string, content: string): Promise<void> {
+  const db = await initDatabase();
+  await db.runAsync(
+    "INSERT INTO notes (title, content) VALUES (?, ?)",
+    title.trim(),
+    content.trim()
+  );
+}
+
+export async function getNotes(): Promise<JarvisNote[]> {
+  const db = await initDatabase();
+  return db.getAllAsync<JarvisNote>(
+    "SELECT id, title, content, created_at FROM notes ORDER BY id DESC"
+  );
+}
+
+export async function deleteNote(id: number): Promise<void> {
+  const db = await initDatabase();
+  await db.runAsync("DELETE FROM notes WHERE id = ?", id);
+}
