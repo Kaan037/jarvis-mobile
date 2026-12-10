@@ -155,13 +155,11 @@ export default function App() {
       ];
       const cleanReply = (value: string) => {
         let output = value;
-        // Qwen models may emit a reasoning section before the final answer.
-        // Hide everything before the closing marker and remove any remaining think tags.
+        const openingThink = output.lastIndexOf("<think>");
         const closingThink = output.lastIndexOf("</think>");
-        if (closingThink >= 0) output = output.slice(closingThink + "</think>".length);
-        output = output.replace(/<think>[\\s\\S]*?(?:<\\/think>|$)/gi, "");
-        output = output.replace(/<\/?think>/gi, "").trim();
-        return output;
+        if (openingThink > closingThink) return "";
+        if (closingThink >= 0) output = output.slice(closingThink + 8);
+        return output.split("<think>").join("").split("</think>").join("").trim();
       };
       const reply = await generateLocalReply(promptMessages, (token) => {
         setStreamingReply((current) => cleanReply(current + token));
