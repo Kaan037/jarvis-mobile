@@ -150,13 +150,24 @@ export default function App() {
       await refreshMessages();
       const history = await getConversationHistory(12);
       const promptMessages: LocalChatMessage[] = [
-        { role: "system", content: "Sen JARVIS adında, Türkçe konuşan, yardımsever ve açık sözlü bir kişisel asistansın. Yanıtlarını anlaşılır ve öz tut. Bilmediğin konularda bunu belirt." },
+        { role: "system", content: "Sen JARVIS adında, yalnızca Türkçe konuşan, yardımsever ve açık sözlü bir kişisel asistansın. Kullanıcıya yalnızca doğrudan verilecek nihai cevabı yaz. Analiz, düşünce zinciri, iç konuşma, taslak, kendine verdiğin talimatlar veya İngilizce açıklamalar üretme. Kısa ve anlaşılır cevap ver; basit sorularda doğrudan cevabı söyle. Bilmediğin konularda bunu açıkça belirt." },
         ...history.map((message) => ({ role: message.role, content: message.content } as LocalChatMessage)),
       ];
+      const cleanReply = (value: string) => {
+        let output = value;
+        // Qwen models may emit a reasoning section before the final answer.
+        // Hide everything before the closing marker and remove any remaining think tags.
+        const closingThink = output.lastIndexOf("</think>");
+        if (closingThink >= 0) output = output.slice(closingThink + "</think>".length);
+        output = output.replace(/<think>[\\s\\S]*?(?:<\\/think>|$)/gi, "");
+        output = output.replace(/<\\/?think>/gi, "").trim();
+        return output;
+      };
       const reply = await generateLocalReply(promptMessages, (token) => {
-        setStreamingReply((current) => current + token);
+        setStreamingReply((current) => cleanReply(current + token));
       });
-      if (reply) await saveMessage("assistant", reply);
+      const finalReply = cleanReply(reply);
+      if (finalReply) await saveMessage("assistant", finalReply);
       setStreamingReply("");
       await refreshMessages();
     } catch (error) {
