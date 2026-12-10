@@ -149,22 +149,36 @@ export default function App() {
       setChatInput("");
       await refreshMessages();
       const history = await getConversationHistory(12);
-      const promptMessages: LocalChatMessage[] = [
-        { role: "system", content: "Sen JARVIS adında, yalnızca Türkçe konuşan, yardımsever ve açık sözlü bir kişisel asistansın. Kullanıcıya yalnızca doğrudan verilecek nihai cevabı yaz. Analiz, düşünce zinciri, iç konuşma, taslak, kendine verdiğin talimatlar veya İngilizce açıklamalar üretme. Kısa ve anlaşılır cevap ver; basit sorularda doğrudan cevabı söyle. Bilmediğin konularda bunu açıkça belirt." },
-        ...history.map((message) => ({ role: message.role, content: message.content } as LocalChatMessage)),
-      ];
       const cleanReply = (value: string) => {
-        let output = value;
-        const openingThink = output.lastIndexOf("<think>");
-        const closingThink = output.lastIndexOf("</think>");
-        if (openingThink > closingThink) return "";
-        if (closingThink >= 0) output = output.slice(closingThink + 8);
-        return output.split("<think>").join("").split("</think>").join("").trim();
+        let output = value.replace(/<\\/?think>/gi, "").trim();
+        const finalMarkers = [/\\bfinal answer\\s*:/i, /\\bcevap\\s*:/i, /\\bnihai cevap\\s*:/i];
+        for (const marker of finalMarkers) {
+          const match = marker.exec(output);
+          if (match) {
+            output = output.slice(match.index + match[0].length).trim();
+            break;
+          }
+        }
+        const lines = output.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+        const metaLine = /^(the user is asking|the user wants|the user's request|i need to|i should|we need to|let me |as an ai|analysis:|reasoning:|assistant analysis)/i;
+        let firstAnswer = lines.findIndex((line) => !metaLine.test(line));
+        if (firstAnswer > 0) lines.splice(0, firstAnswer);
+        output = lines.join("\\n").replace(/^(JARVIS|assistant)\\s*:\\s*/i, "").trim();
+        if (/^(the user is asking|the user wants|i need to|i should|we need to|let me )/i.test(output)) return "";
+        return output;
       };
-      const reply = await generateLocalReply(promptMessages, (token) => {
-        setStreamingReply((current) => cleanReply(current + token));
+      const promptMessages: LocalChatMessage[] = [
+        { role: "system", content: "Sen JARVIS'sin. Yalnızca Türkçe konuş. SADECE kullanıcıya gösterilecek nihai cevabı üret. İç düşünce, analiz, akıl yürütme, taslak, rol açıklaması veya kendine yönelik talimat yazma. İngilizce iç konuşma üretme. Kullanıcı basit bir soru sorarsa tek cümleyle doğrudan cevap ver. Örnek: 2+2 sorusuna yalnızca 4 yaz. Cevabın dışında hiçbir şey yazma." },
+        ...history.map((message) => ({
+          role: message.role,
+          content: message.role === "assistant" ? (cleanReply(message.content) || "Önceki yanıt.") : message.content,
+        } as LocalChatMessage)),
+      ];
+      const reply = await generateLocalReply(promptMessages, () => {
+        // Ham token'lar ekrana verilmez; yalnızca tamamlanmış ve temizlenmiş yanıt gösterilir.
       });
       const finalReply = cleanReply(reply);
+      setStreamingReply(finalReply);
       if (finalReply) await saveMessage("assistant", finalReply);
       setStreamingReply("");
       await refreshMessages();
