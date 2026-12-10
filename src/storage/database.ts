@@ -86,3 +86,25 @@ export async function deleteNote(id: number): Promise<void> {
   const db = await initDatabase();
   await db.runAsync("DELETE FROM notes WHERE id = ?", id);
 }
+
+
+export type JarvisMessage = {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+};
+
+export async function getConversationHistory(limit = 40): Promise<JarvisMessage[]> {
+  const db = await initDatabase();
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+  return db.getAllAsync<JarvisMessage>(
+    "SELECT id, role, content, created_at FROM conversations ORDER BY id DESC LIMIT ?",
+    safeLimit
+  ).then((rows) => rows.reverse());
+}
+
+export async function clearConversationHistory(): Promise<void> {
+  const db = await initDatabase();
+  await db.runAsync("DELETE FROM conversations");
+}
