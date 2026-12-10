@@ -10,6 +10,9 @@
 - [x] Not ekranı için boş durum, giriş doğrulaması ve silme onayı eklendi.
 - [x] Cihaz modeli, işletim sistemi, toplam RAM ve desteklenen CPU mimarilerini gösteren analiz bölümü eklendi.
 - [x] Android için uygulama bellek sınırı bilgisi eklendi (platform API'si izin verirse).
+- [x] Sabit sürüm ve SHA-256 bilgisi doğrulanmış Qwen 3.5 0.8B Q4_0 GGUF katalog kaydı eklendi.
+- [x] GGUF dosyasını uygulamanın kalıcı belge alanına indirme, ilerleme gösterme ve SHA-256 doğrulama servisi eklendi.
+- [x] Model indirme/silme kontrolleri başlangıç ekranına eklendi.
 
 ## Sıradaki işler
 - [ ] Bağımlılıkların kurulması ve Expo Doctor / TypeScript kontrolleri.
