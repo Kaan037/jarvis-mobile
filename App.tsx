@@ -401,7 +401,7 @@ export default function App() {
               maxLength={4000}
             />
             <View style={styles.modelActions}>
-              <Pressable style={[styles.saveButton, styles.voiceButton, (voiceListening || !modelLoaded) && styles.disabledButton]} onPress={voiceListening ? () => ExpoSpeechRecognitionModule.stop() : startVoiceCommand} disabled={!modelLoaded || chatGenerating}>
+              <Pressable style={[styles.saveButton, styles.voiceButton, chatGenerating && styles.disabledButton]} onPress={voiceListening ? () => ExpoSpeechRecognitionModule.stop() : startVoiceCommand} disabled={chatGenerating}>
                 <Text style={styles.saveButtonText}>{voiceListening ? "DİNLEMEYİ DURDUR" : "🎙 TÜRKÇE KONUŞ"}</Text>
               </Pressable>
               <Pressable style={[styles.saveButton, styles.voiceButton, !speakReplies && styles.disabledButton]} onPress={() => { setSpeakReplies(!speakReplies); if (speakReplies) void Speech.stop(); }}>
