@@ -28,6 +28,7 @@ function formatMemory(bytes: number | null): string {
 
 export default function App() {
   const [ready, setReady] = useState(false);
+  const [activeTab, setActiveTab] = useState<"home" | "chat" | "memory">("home");
   const [deviceLabel, setDeviceLabel] = useState("Cihaz bilgisi alınıyor");
   const [osLabel, setOsLabel] = useState("—");
   const [ramLabel, setRamLabel] = useState("Ölçülüyor...");
@@ -301,15 +302,18 @@ export default function App() {
       <StatusBar barStyle="light-content" />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <Text style={styles.eyebrow}>PERSONAL AI SYSTEM</Text>
-          <Text style={styles.title}>JARVIS</Text>
-          <Text style={styles.subtitle}>MOBILE INTELLIGENCE</Text>
-          <View style={styles.coreOuter}><View style={styles.coreInner}><Text style={styles.coreText}>J</Text></View></View>
+          <View style={styles.topBar}>
+            <View><Text style={styles.eyebrow}>STARK INDUSTRIES • PERSONAL AI</Text><Text style={styles.title}>JARVIS</Text><Text style={styles.subtitle}>MOBILE INTELLIGENCE SYSTEM</Text></View>
+            <View style={styles.topBadge}><Text style={styles.topBadgeText}>V 0.2</Text><Text style={styles.topBadgeSub}>ONLINE</Text></View>
+          </View>
+          <View style={styles.coreOuter}><View style={styles.coreRing}><View style={styles.coreInner}><Text style={styles.coreText}>J</Text></View></View></View>
+          <Text style={styles.coreCaption}>{activeTab === "home" ? "SİSTEM MERKEZİ" : activeTab === "chat" ? "SESLİ ASİSTAN" : "KİŞİSEL HAFIZA"}</Text>
           <View style={styles.statusCard}>
             <View style={[styles.dot, !ready && styles.dotPending]} />
             <View style={styles.flex}><Text style={styles.cardTitle}>{ready ? "SİSTEM HAZIR" : "BAŞLATILIYOR"}</Text><Text style={styles.muted}>{ready ? "Yerel uygulama servisleri çalışıyor" : "Yerel hafıza hazırlanıyor..."}</Text></View>
           </View>
 
+          {activeTab === "home" && <>
           <Text style={styles.section}>SİSTEM ÖZETİ</Text>
           <View style={styles.infoCard}>
             <Text style={styles.label}>YAPAY ZEKÂ MOTORU</Text><Text style={styles.value}>{modelLoaded ? "llama.rn modeli bellekte hazır" : modelDownloaded ? "Model dosyası indirildi, belleğe yüklenmeyi bekliyor" : "Henüz model indirilmedi"}</Text>
@@ -351,7 +355,9 @@ export default function App() {
             <Text style={styles.warning}>RAM değeri cihazın toplam belleğidir; tek başına kullanılabilir RAM miktarını veya belirli bir yapay zekâ modelinin çalışacağını garanti etmez.</Text>
           </View>
 
-          <Text style={styles.section}>YEREL SOHBET HAFIZASI</Text>
+          </>}
+          {activeTab === "chat" && <>
+          <Text style={styles.section}>JARVIS İLE KONUŞ</Text>
           <View style={styles.infoCard}>
             <Text style={styles.muted}>Model belleğe yüklüyse yanıtlar cihaz üzerinde yerel olarak üretilir. İnternet bağlantısı gerekmez.</Text>
             <TextInput
@@ -392,7 +398,9 @@ export default function App() {
             ))}
           </View>
 
-          <Text style={styles.section}>KİŞİSEL NOTLAR</Text>
+          </>}
+          {activeTab === "memory" && <>
+          <Text style={styles.section}>KİŞİSEL HAFIZA</Text>
           <View style={styles.infoCard}>
             <Text style={styles.muted}>Notların cihazındaki yerel SQLite veritabanına kaydedilir.</Text>
             <TextInput value={noteTitle} onChangeText={setNoteTitle} placeholder="Not başlığı" placeholderTextColor="#58718a" style={styles.input} maxLength={80} />
@@ -413,8 +421,14 @@ export default function App() {
               </View>
             ))}
           </View>
-          <Text style={styles.footnote}>JARVIS verilerini varsayılan olarak cihazında tutacak şekilde tasarlanıyor.</Text>
+          </>}
+          <Text style={styles.footnote}>JARVIS • TÜM KİŞİSEL VERİLER CİHAZINDA</Text>
         </ScrollView>
+        <View style={styles.bottomNav}>
+          <Pressable style={[styles.navItem, activeTab === "home" && styles.navItemActive]} onPress={() => setActiveTab("home")}><Text style={[styles.navIcon, activeTab === "home" && styles.navTextActive]}>⌂</Text><Text style={[styles.navText, activeTab === "home" && styles.navTextActive]}>ANA SAYFA</Text></Pressable>
+          <Pressable style={[styles.navItem, activeTab === "chat" && styles.navItemActive]} onPress={() => setActiveTab("chat")}><Text style={[styles.navIcon, activeTab === "chat" && styles.navTextActive]}>◉</Text><Text style={[styles.navText, activeTab === "chat" && styles.navTextActive]}>ASİSTAN</Text></Pressable>
+          <Pressable style={[styles.navItem, activeTab === "memory" && styles.navItemActive]} onPress={() => setActiveTab("memory")}><Text style={[styles.navIcon, activeTab === "memory" && styles.navTextActive]}>▤</Text><Text style={[styles.navText, activeTab === "memory" && styles.navTextActive]}>HAFIZA</Text></Pressable>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -422,6 +436,14 @@ export default function App() {
 
 const styles = StyleSheet.create({
   flex:{flex:1},
+  topBar:{width:"100%",flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:12},
+  topBadge:{borderWidth:1,borderColor:"#1b6c91",borderRadius:10,paddingHorizontal:12,paddingVertical:8,alignItems:"center",backgroundColor:"#092035"},
+  topBadgeText:{color:"#8de0ff",fontSize:11,fontWeight:"800",letterSpacing:1},topBadgeSub:{color:"#38d6a3",fontSize:8,letterSpacing:2,marginTop:3},
+  coreRing:{width:158,height:158,borderRadius:79,borderWidth:1,borderColor:"#2186b5",alignItems:"center",justifyContent:"center",backgroundColor:"#061525"},
+  coreCaption:{color:"#75cfff",fontSize:9,letterSpacing:3,fontWeight:"700",marginTop:-24,marginBottom:24},
+  bottomNav:{height:68,backgroundColor:"#081321",borderTopWidth:1,borderTopColor:"#16334a",flexDirection:"row",alignItems:"center",justifyContent:"space-around",paddingHorizontal:12},
+  navItem:{flex:1,height:54,alignItems:"center",justifyContent:"center",borderRadius:12,marginHorizontal:4},navItemActive:{backgroundColor:"#0d2b42",borderWidth:1,borderColor:"#17638a"},
+  navIcon:{color:"#66839b",fontSize:20,lineHeight:23},navText:{color:"#66839b",fontSize:8,fontWeight:"800",letterSpacing:1,marginTop:3},navTextActive:{color:"#8de0ff"},
   safe:{flex:1,backgroundColor:"#050914"}, container:{padding:24,paddingTop:34,alignItems:"center",paddingBottom:48},
   eyebrow:{color:"#4fbbff",letterSpacing:4,fontSize:10,fontWeight:"700"},title:{color:"#eaf7ff",fontSize:44,fontWeight:"200",letterSpacing:9,marginTop:8},
   subtitle:{color:"#6486a8",fontSize:10,letterSpacing:4,marginTop:2},coreOuter:{width:190,height:190,borderRadius:95,borderWidth:1,borderColor:"#176b9e",alignItems:"center",justifyContent:"center",marginVertical:36,backgroundColor:"#071a2b"},
