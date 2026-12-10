@@ -42,11 +42,13 @@ Ayrıntılı tamamlanan/kalan işler için [PROGRESS.md](./PROGRESS.md) dosyası
 - İlk kontrol paneli ve cihaz model adının gösterilmesi.
 - Yerel SQLite veritabanı.
 - Not oluşturma, notları listeleme ve not silme.
+- Sohbet mesajlarını cihazda saklama, son mesajları görüntüleme ve sohbet geçmişini silme.
+- Qwen 3.5 0.8B GGUF dosyasını indirme, indirme ilerlemesini izleme ve SHA-256 doğrulaması.
 
 Notlar cihazdaki uygulama veritabanına kaydedilir. Uygulama kaldırılırsa veya uygulama verileri temizlenirse bu yerel kayıtlar silinebilir.
 
 ## Henüz hazır olmayan özellikler
-Çevrimdışı sohbet modeli, GGUF indirme/yükleme, mikrofonla konuşma, Türkçe sesli yanıt, akıllı hatırlatıcılar ve APK dağıtımı henüz tamamlanmamıştır.
+Gerçek çevrimdışı model çıkarımı, mikrofonla konuşma, Türkçe sesli yanıt, akıllı hatırlatıcı arayüzü ve APK dağıtımı henüz tamamlanmamıştır.
 
 ## Cihaz tanılama
 Uygulama, Expo Device API üzerinden cihaz modelini, işletim sistemi sürümünü, toplam RAM bilgisini ve desteklenen CPU mimarilerini göstermeye çalışır. Android'de ayrıca uygulamanın Java VM bellek sınırı okunur. Bu değerler cihazın boş RAM miktarı değildir ve tek başına bir GGUF modelinin çalışabilirliğini kanıtlamaz.
@@ -54,4 +56,4 @@ Uygulama, Expo Device API üzerinden cihaz modelini, işletim sistemi sürümün
 ## GGUF model indirme
 Başlangıç modeli: **Qwen 3.5 0.8B Q4_0** (ggml-org, Apache-2.0). Model dosyası yaklaşık 563 MB'dır. Uygulama, Hugging Face üzerinde sabitlenmiş sürümden indirir ve dosyanın SHA-256 özetini doğrular. Model dosyası uygulamanın kalıcı belge alanında tutulur; uygulama içinden silinebilir.
 
-**Önemli:** Modeli indirmek, onu çalıştırmak anlamına gelmez. llama.rn native çıkarım motoru henüz entegre edilmediği için sohbet özelliği şu anda aktif değildir. Model indirmeyi yalnızca kullanıcı başlatır; mobil veri ve depolama kullanımı onay ekranında belirtilir.
+**Önemli:** Modeli indirmek, onu çalıştırmak anlamına gelmez. llama.rn native çıkarım motoru henüz entegre edilmedi. Sohbet ekranı şimdilik yalnızca mesajları yerel veritabanına kaydeder; yapay zekâ yanıtı üretmez. Model indirmeyi yalnızca kullanıcı başlatır; mobil veri ve depolama kullanımı onay ekranında belirtilir.
