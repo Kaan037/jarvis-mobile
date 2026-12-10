@@ -12,11 +12,27 @@
     },
     "android": {
       "package": "com.kaan037.jarvismobile",
-      "permissions": ["RECORD_AUDIO", "POST_NOTIFICATIONS"]
+      "permissions": [
+        "RECORD_AUDIO",
+        "POST_NOTIFICATIONS"
+      ]
     },
     "plugins": [
       "expo-sqlite",
-      ["expo-notifications", { "defaultChannel": "jarvis-reminders" }]
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "jarvis-reminders"
+        }
+      ],
+      [
+        "llama.rn",
+        {
+          "enableEntitlements": false,
+          "forceCxx20": true,
+          "enableOpenCL": false
+        }
+      ]
     ]
   }
 }
