@@ -15,6 +15,8 @@ import {
 import * as Device from "expo-device";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import { deleteNote, getNotes, initDatabase, JarvisNote, saveNote } from "./src/storage/database";
+import { STARTER_MODEL } from "./src/ai/modelCatalog";
+import { deleteStarterModel, downloadStarterModel, isStarterModelDownloaded } from "./src/ai/modelManager";
 
 function formatMemory(bytes: number | null): string {
   if (bytes === null || !Number.isFinite(bytes) || bytes <= 0) return "Bu cihazda okunamadı";
@@ -29,6 +31,9 @@ export default function App() {
   const [appMemoryLabel, setAppMemoryLabel] = useState("—");
   const [cpuLabel, setCpuLabel] = useState("Bilinmiyor");
   const [notes, setNotes] = useState<JarvisNote[]>([]);
+  const [modelDownloaded, setModelDownloaded] = useState(false);
+  const [modelDownloading, setModelDownloading] = useState(false);
+  const [modelProgress, setModelProgress] = useState<number | null>(null);
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
 
@@ -54,6 +59,7 @@ export default function App() {
           setAppMemoryLabel("Bu platformda sunulmuyor");
         }
         await refreshNotes();
+        setModelDownloaded(isStarterModelDownloaded());
         setReady(true);
       } catch {
         setDeviceLabel("Yerel veritabanı başlatılamadı");
@@ -62,6 +68,45 @@ export default function App() {
     };
     void start();
   }, []);
+
+  const startModelDownload = async () => {
+    Alert.alert(
+      "Model indirilsin mi?",
+      `${STARTER_MODEL.name} yaklaşık ${STARTER_MODEL.sizeLabel} alan kullanır. Wi-Fi ve yeterli boş depolama önerilir. İndirme mobil veri kullanabilir.`,
+      [
+        { text: "Vazgeç", style: "cancel" },
+        { text: "İndir", onPress: async () => {
+          setModelDownloading(true);
+          setModelProgress(0);
+          try {
+            await downloadStarterModel(setModelProgress);
+            setModelDownloaded(true);
+            Alert.alert("İndirme tamamlandı", "Model dosyası indirildi ve SHA-256 kontrolünden geçti. Sohbet motoruna henüz bağlanmadı.");
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "Model indirilemedi.";
+            Alert.alert("İndirme hatası", message);
+          } finally {
+            setModelDownloading(false);
+          }
+        }},
+      ]
+    );
+  };
+
+  const removeModel = () => {
+    Alert.alert("Model silinsin mi?", "İndirilen GGUF dosyası cihazdan silinecek.", [
+      { text: "Vazgeç", style: "cancel" },
+      { text: "Sil", style: "destructive", onPress: () => {
+        try {
+          deleteStarterModel();
+          setModelDownloaded(false);
+          setModelProgress(null);
+        } catch {
+          Alert.alert("Hata", "Model dosyası silinemedi.");
+        }
+      }},
+    ]);
+  };
 
   const addNote = async () => {
     if (!noteTitle.trim() || !noteContent.trim()) {
@@ -109,8 +154,30 @@ export default function App() {
 
           <Text style={styles.section}>SİSTEM ÖZETİ</Text>
           <View style={styles.infoCard}>
-            <Text style={styles.label}>YAPAY ZEKÂ MOTORU</Text><Text style={styles.value}>Henüz model yüklenmedi</Text>
+            <Text style={styles.label}>YAPAY ZEKÂ MOTORU</Text><Text style={styles.value}>{modelDownloaded ? "GGUF dosyası cihazda — sohbet motoru henüz bağlanmadı" : "Henüz model indirilmedi"}</Text>
             <Text style={styles.label}>YEREL HAFIZA</Text><Text style={styles.value}>{notes.length} kayıtlı not</Text>
+          </View>
+
+          <Text style={styles.section}>YEREL MODEL YÖNETİMİ</Text>
+          <View style={styles.infoCard}>
+            <Text style={styles.noteTitle}>{STARTER_MODEL.name}</Text>
+            <Text style={styles.muted}>{STARTER_MODEL.quantization} • {STARTER_MODEL.sizeLabel} • {STARTER_MODEL.license}</Text>
+            <Text style={styles.warning}>Bu başlangıç modeli yalnızca metin GGUF dosyasıdır. İndirmek internet bağlantısı ve yaklaşık 563 MB boş alan gerektirir. İndirme sonrası sohbet çalışması için llama.rn native motoru ayrıca entegre edilmelidir.</Text>
+            {modelDownloading ? (
+              <View style={styles.progressWrap}>
+                <View style={styles.progressTrack}><View style={[styles.progressFill, { width: modelProgress === null ? "4%" : `${Math.round(modelProgress * 100)}%` }]} /></View>
+                <Text style={styles.muted}>{modelProgress === null ? "İndiriliyor..." : `${Math.round(modelProgress * 100)}% indirildi`}</Text>
+              </View>
+            ) : modelDownloaded ? (
+              <View style={styles.modelActions}>
+                <Text style={styles.modelReady}>MODEL DOSYASI DOĞRULANDI</Text>
+                <Pressable onPress={removeModel}><Text style={styles.deleteText}>MODELİ SİL</Text></Pressable>
+              </View>
+            ) : (
+              <Pressable style={[styles.saveButton, !ready && styles.disabledButton]} onPress={startModelDownload} disabled={!ready}>
+                <Text style={styles.saveButtonText}>MODELİ İNDİR</Text>
+              </Pressable>
+            )}
           </View>
 
           <Text style={styles.section}>CİHAZ ANALİZİ</Text>
@@ -175,5 +242,10 @@ const styles = StyleSheet.create({
   noteDate:{color:"#58718a",fontSize:9,marginTop:8},
   deleteText:{color:"#ff8d8d",fontSize:10,fontWeight:"700",padding:6},
   warning:{color:"#7895ae",fontSize:10,lineHeight:15,marginTop:16},
+  progressWrap:{marginTop:16,gap:8},
+  progressTrack:{height:8,borderRadius:4,backgroundColor:"#20364b",overflow:"hidden"},
+  progressFill:{height:8,borderRadius:4,backgroundColor:"#39bfff"},
+  modelActions:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginTop:16},
+  modelReady:{color:"#38d6a3",fontSize:10,fontWeight:"800",letterSpacing:0.8},
   footnote:{color:"#536d84",fontSize:10,textAlign:"center",lineHeight:16,marginTop:22}
 });
