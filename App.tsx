@@ -1,55 +1,137 @@
 import React, { useEffect, useState } from "react";
-import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  Pressable,
+  View,
+} from "react-native";
 import * as Device from "expo-device";
-import * as FileSystem from "expo-file-system";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
-import { initDatabase } from "./src/storage/database";
+import { deleteNote, getNotes, initDatabase, JarvisNote, saveNote } from "./src/storage/database";
 
 export default function App() {
   const [ready, setReady] = useState(false);
   const [deviceLabel, setDeviceLabel] = useState("Cihaz bilgisi alınıyor");
+  const [notes, setNotes] = useState<JarvisNote[]>([]);
+  const [noteTitle, setNoteTitle] = useState("");
+  const [noteContent, setNoteContent] = useState("");
+
+  const refreshNotes = async () => setNotes(await getNotes());
 
   useEffect(() => {
     initDatabase()
-      .then(() => {
+      .then(async () => {
         const model = [Device.manufacturer, Device.modelName].filter(Boolean).join(" ");
         setDeviceLabel(model || "Android / iOS cihazı");
+        await refreshNotes();
         setReady(true);
       })
       .catch(() => setDeviceLabel("Yerel veritabanı başlatılamadı"));
   }, []);
 
+  const addNote = async () => {
+    if (!noteTitle.trim() || !noteContent.trim()) {
+      Alert.alert("Eksik bilgi", "Not başlığını ve içeriğini yaz.");
+      return;
+    }
+    try {
+      await saveNote(noteTitle, noteContent);
+      setNoteTitle("");
+      setNoteContent("");
+      await refreshNotes();
+    } catch {
+      Alert.alert("Hata", "Not kaydedilemedi. Tekrar dene.");
+    }
+  };
+
+  const removeNote = (note: JarvisNote) => {
+    Alert.alert("Not silinsin mi?", note.title, [
+      { text: "Vazgeç", style: "cancel" },
+      { text: "Sil", style: "destructive", onPress: async () => {
+        await deleteNote(note.id);
+        await refreshNotes();
+      }},
+    ]);
+  };
+
   return (
     <SafeAreaView style={styles.safe}>
       <ExpoStatusBar style="light" />
       <StatusBar barStyle="light-content" />
-      <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.eyebrow}>PERSONAL AI SYSTEM</Text>
-        <Text style={styles.title}>JARVIS</Text>
-        <Text style={styles.subtitle}>MOBILE INTELLIGENCE</Text>
-        <View style={styles.coreOuter}><View style={styles.coreInner}><Text style={styles.coreText}>J</Text></View></View>
-        <View style={styles.statusCard}>
-          <View style={styles.dot} />
-          <View><Text style={styles.cardTitle}>{ready ? "SİSTEM HAZIR" : "BAŞLATILIYOR"}</Text><Text style={styles.muted}>{ready ? "Yerel uygulama servisleri çalışıyor" : "Yerel hafıza hazırlanıyor..."}</Text></View>
-        </View>
-        <Text style={styles.section}>SİSTEM ÖZETİ</Text>
-        <View style={styles.infoCard}><Text style={styles.label}>CİHAZ</Text><Text style={styles.value}>{deviceLabel}</Text><Text style={styles.label}>YAPAY ZEKÂ MOTORU</Text><Text style={styles.value}>Henüz model yüklenmedi</Text><Text style={styles.label}>BAĞLANTI</Text><Text style={styles.value}>Yerel özellikler için hazır</Text></View>
-        <Text style={styles.footnote}>JARVIS verilerini varsayılan olarak cihazında tutacak şekilde tasarlanıyor.</Text>
-      </ScrollView>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+          <Text style={styles.eyebrow}>PERSONAL AI SYSTEM</Text>
+          <Text style={styles.title}>JARVIS</Text>
+          <Text style={styles.subtitle}>MOBILE INTELLIGENCE</Text>
+          <View style={styles.coreOuter}><View style={styles.coreInner}><Text style={styles.coreText}>J</Text></View></View>
+          <View style={styles.statusCard}>
+            <View style={[styles.dot, !ready && styles.dotPending]} />
+            <View style={styles.flex}><Text style={styles.cardTitle}>{ready ? "SİSTEM HAZIR" : "BAŞLATILIYOR"}</Text><Text style={styles.muted}>{ready ? "Yerel uygulama servisleri çalışıyor" : "Yerel hafıza hazırlanıyor..."}</Text></View>
+          </View>
+          <Text style={styles.section}>SİSTEM ÖZETİ</Text>
+          <View style={styles.infoCard}>
+            <Text style={styles.label}>CİHAZ</Text><Text style={styles.value}>{deviceLabel}</Text>
+            <Text style={styles.label}>YAPAY ZEKÂ MOTORU</Text><Text style={styles.value}>Henüz model yüklenmedi</Text>
+            <Text style={styles.label}>BAĞLANTI</Text><Text style={styles.value}>Yerel özellikler için hazır</Text>
+            <Text style={styles.label}>YEREL HAFIZA</Text><Text style={styles.value}>{notes.length} kayıtlı not</Text>
+          </View>
+
+          <Text style={styles.section}>KİŞİSEL NOTLAR</Text>
+          <View style={styles.infoCard}>
+            <Text style={styles.muted}>Notların cihazındaki yerel SQLite veritabanına kaydedilir.</Text>
+            <TextInput value={noteTitle} onChangeText={setNoteTitle} placeholder="Not başlığı" placeholderTextColor="#58718a" style={styles.input} maxLength={80} />
+            <TextInput value={noteContent} onChangeText={setNoteContent} placeholder="Not içeriği..." placeholderTextColor="#58718a" style={[styles.input, styles.multiline]} multiline textAlignVertical="top" maxLength={4000} />
+            <Pressable style={styles.saveButton} onPress={addNote} disabled={!ready}>
+              <Text style={styles.saveButtonText}>NOTU KAYDET</Text>
+            </Pressable>
+            {notes.length === 0 ? <Text style={styles.empty}>Henüz not yok.</Text> : notes.map((note) => (
+              <View key={note.id} style={styles.note}>
+                <View style={styles.flex}>
+                  <Text style={styles.noteTitle}>{note.title}</Text>
+                  <Text style={styles.noteContent}>{note.content}</Text>
+                  <Text style={styles.noteDate}>{note.created_at}</Text>
+                </View>
+                <Pressable accessibilityRole="button" accessibilityLabel={note.title + " notunu sil"} onPress={() => removeNote(note)} hitSlop={10}>
+                  <Text style={styles.deleteText}>SİL</Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+          <Text style={styles.footnote}>JARVIS verilerini varsayılan olarak cihazında tutacak şekilde tasarlanıyor.</Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe:{flex:1,backgroundColor:"#050914"}, container:{padding:24,paddingTop:34,alignItems:"center"},
+  flex:{flex:1},
+  safe:{flex:1,backgroundColor:"#050914"}, container:{padding:24,paddingTop:34,alignItems:"center",paddingBottom:48},
   eyebrow:{color:"#4fbbff",letterSpacing:4,fontSize:10,fontWeight:"700"},title:{color:"#eaf7ff",fontSize:44,fontWeight:"200",letterSpacing:9,marginTop:8},
   subtitle:{color:"#6486a8",fontSize:10,letterSpacing:4,marginTop:2},coreOuter:{width:190,height:190,borderRadius:95,borderWidth:1,borderColor:"#176b9e",alignItems:"center",justifyContent:"center",marginVertical:36,backgroundColor:"#071a2b"},
   coreInner:{width:142,height:142,borderRadius:71,borderWidth:2,borderColor:"#39bfff",alignItems:"center",justifyContent:"center",backgroundColor:"#0a2942"},
   coreText:{fontSize:76,fontWeight:"200",color:"#9be4ff",textShadowColor:"#25aaff",textShadowRadius:18},
   statusCard:{width:"100%",backgroundColor:"#0b1728",borderColor:"#163b58",borderWidth:1,borderRadius:14,padding:18,flexDirection:"row",alignItems:"center",gap:14},
-  dot:{width:10,height:10,borderRadius:5,backgroundColor:"#38d6a3"},cardTitle:{color:"#c8efff",fontSize:12,fontWeight:"700",letterSpacing:1.5},muted:{color:"#7895ae",fontSize:11,marginTop:5},
+  dot:{width:10,height:10,borderRadius:5,backgroundColor:"#38d6a3"},dotPending:{backgroundColor:"#e5ad45"},cardTitle:{color:"#c8efff",fontSize:12,fontWeight:"700",letterSpacing:1.5},muted:{color:"#7895ae",fontSize:11,marginTop:5},
   section:{alignSelf:"flex-start",color:"#4fbbff",fontSize:10,letterSpacing:2,fontWeight:"700",marginTop:28,marginBottom:10},
   infoCard:{width:"100%",padding:18,borderRadius:14,backgroundColor:"#0b1422",borderWidth:1,borderColor:"#172b40"},
-  label:{color:"#587d9e",fontSize:9,letterSpacing:1.5,marginTop:8},value:{color:"#d7e9f7",fontSize:14,marginTop:5},
+  label:{color:"#587d9e",fontSize:9,letterSpacing:1.5,marginTop:12},value:{color:"#d7e9f7",fontSize:14,marginTop:5},
+  input:{backgroundColor:"#07101d",borderWidth:1,borderColor:"#203a53",borderRadius:10,color:"#e4f4ff",padding:13,fontSize:13,marginTop:14},
+  multiline:{minHeight:96},
+  saveButton:{backgroundColor:"#087db5",borderRadius:10,padding:15,alignItems:"center",marginTop:12},
+  saveButtonText:{color:"#ffffff",fontSize:11,fontWeight:"800",letterSpacing:1.5},
+  empty:{color:"#7895ae",fontSize:12,textAlign:"center",paddingVertical:20},
+  note:{flexDirection:"row",alignItems:"flex-start",gap:12,borderTopWidth:1,borderTopColor:"#1a3045",paddingVertical:14,marginTop:8},
+  noteTitle:{color:"#dff4ff",fontSize:14,fontWeight:"700"},
+  noteContent:{color:"#9bb4c9",fontSize:12,lineHeight:18,marginTop:5},
+  noteDate:{color:"#58718a",fontSize:9,marginTop:8},
+  deleteText:{color:"#ff8d8d",fontSize:10,fontWeight:"700",padding:6},
   footnote:{color:"#536d84",fontSize:10,textAlign:"center",lineHeight:16,marginTop:22}
 });
