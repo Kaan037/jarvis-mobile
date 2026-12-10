@@ -36,3 +36,14 @@ Konuşma ve hafıza verileri için SQLite cihaz içi veritabanı kullanılır. H
 
 ## İlerleme
 Ayrıntılı tamamlanan/kalan işler için [PROGRESS.md](./PROGRESS.md) dosyasına bakın.
+
+
+## Mevcut çalışan özellikler
+- İlk kontrol paneli ve cihaz model adının gösterilmesi.
+- Yerel SQLite veritabanı.
+- Not oluşturma, notları listeleme ve not silme.
+
+Notlar cihazdaki uygulama veritabanına kaydedilir. Uygulama kaldırılırsa veya uygulama verileri temizlenirse bu yerel kayıtlar silinebilir.
+
+## Henüz hazır olmayan özellikler
+Çevrimdışı sohbet modeli, GGUF indirme/yükleme, mikrofonla konuşma, Türkçe sesli yanıt, akıllı hatırlatıcılar ve APK dağıtımı henüz tamamlanmamıştır.
