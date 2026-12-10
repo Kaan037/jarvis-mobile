@@ -8,6 +8,8 @@
 - [x] Koyu temalı JARVIS kontrol paneli eklendi.
 - [x] Yerel not oluşturma, listeleme ve silme işlemleri SQLite'a bağlandı.
 - [x] Not ekranı için boş durum, giriş doğrulaması ve silme onayı eklendi.
+- [x] Cihaz modeli, işletim sistemi, toplam RAM ve desteklenen CPU mimarilerini gösteren analiz bölümü eklendi.
+- [x] Android için uygulama bellek sınırı bilgisi eklendi (platform API'si izin verirse).
 
 ## Sıradaki işler
 - [ ] Bağımlılıkların kurulması ve Expo Doctor / TypeScript kontrolleri.
