@@ -158,6 +158,33 @@ export default function App() {
   async function sendChatMessage(overrideText?: string) {
     const content = (overrideText ?? chatInput).trim();
     if (!content || !ready || chatGenerating) return;
+
+    const normalizedCommand = content.toLocaleLowerCase("tr-TR").replace(/[.!?,;:]/g, "").trim();
+    if (/^(jarvis )?(kendini tanıt|kendini tanit|tanıt kendini|tanit kendini)$/.test(normalizedCommand)) {
+      setChatGenerating(true);
+      setChatInput("");
+      const intro = "Ben JARVIS. Kişisel yapay zekâ asistanınım. Sorularını yanıtlar, fikirlerini düzenler, notlarını hatırlar ve günlük işlerinde sana yardımcı olurum. Türkçe konuşur, açık ve doğrudan yanıt veririm. Nasıl yardımcı olayım?";
+      try {
+        await saveMessage("user", content);
+        await saveMessage("assistant", intro);
+        setStreamingReply(intro);
+        if (speakReplies) {
+          await Speech.stop();
+          Speech.speak(intro, { language: "tr-TR", rate: 0.96, pitch: 0.95 });
+        }
+        await refreshMessages();
+        setStreamingReply("");
+      } finally {
+        setChatGenerating(false);
+      }
+      return;
+    }
+    if (/^(jarvis )?(geçmişi sil|sohbet geçmişini sil|konuşma geçmişini sil)$/.test(normalizedCommand)) {
+      setChatInput("");
+      clearChat();
+      return;
+    }
+
     if (!isLocalModelLoaded()) {
       Alert.alert("Model belleğe yüklenmemiş", "Önce model bölümünden GGUF dosyasını belleğe yükle.");
       return;
@@ -172,7 +199,9 @@ export default function App() {
         let output = value.replace(/<\/?think>/gi, "").trim();
         // Never expose model-internal reasoning or English planning text.
         const privateThought = /^(thinking process|chain of thought|analysis|reasoning|internal monologue|analyze the request|determine the response)\s*:?/i;
-        if (privateThought.test(output) && !/\b(final answer|nihai cevap|son cevap)\s*:/i.test(output)) return "";
+        const leakedInstruction = /\b(use english|show my reasoning process|maintain a professional|only a final response|role-play scenario|i cannot actually write|i don't have access to my own identity)\b/i;
+        if (privateThought.test(output) || leakedInstruction.test(output)) return "";
+        if (/^\s*\d+[.)]\s+(use english|maintain|show|provide|be short|no extra)/im.test(output)) return "";
         const explicitFinal = /\b(?:final answer|nihai cevap|son cevap)\s*:/i.exec(output);
         if (explicitFinal) output = output.slice(explicitFinal.index + explicitFinal[0].length).trim();
         const finalMarkers = [/\bfinal answer\s*:/i, /\bcevap\s*:/i, /\bnihai cevap\s*:/i];
@@ -184,11 +213,12 @@ export default function App() {
           }
         }
         const lines = output.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-        const metaLine = /^(thinking process:?|chain of thought:?|analysis:?|reasoning:?|internal monologue:?|analyze the request:?|determine the response:?|\d+\.\s*(analyze|determine|identify|understand)|the user(?:'s message)? (?:is asking|asks|wants|says)|however,? i am|wait,? the user|i am an ai|i need to|i should|we need to|let me |as an ai|the response should|so,? the response|this is appropriate|assistant analysis)/i;
+        const metaLine = /^(thinking process:?|chain of thought:?|analysis:?|reasoning:?|internal monologue:?|analyze the request:?|determine the response:?|\d+\.\s*(analyze|determine|identify|understand|use english|maintain|show|provide)|the user(?:'s message)? (?:is asking|asks|wants|says)|however,? i am|wait,? the user|i am an ai|i need to|i should|we need to|let me |as an ai|the response should|so,? the response|this is appropriate|assistant analysis)/i;
         let firstAnswer = lines.findIndex((line) => !metaLine.test(line));
         if (firstAnswer > 0) lines.splice(0, firstAnswer);
         output = lines.join("\n").replace(/^(JARVIS|assistant)\s*:\s*/i, "").trim();
-        if (/^(the user is asking|the user wants|i need to|i should|we need to|let me )/i.test(output)) return "";
+        if (/^(the user is asking|the user wants|i need to|i should|we need to|let me |use english|maintain a professional|show my reasoning)/i.test(output)) return "";
+        if (/\b(the user is asking|i need to explain|i should respond|system prompt|hidden reasoning|chain of thought)\b/i.test(output)) return "";
         return output;
       };
       const savedNotes = (await getNotes()).slice(0, 10);
