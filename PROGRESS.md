@@ -25,6 +25,9 @@
 - [ ] Expo SDK 54 / React Native 0.81 ile gerçek Android native derlemesini doğrulama.
 - [ ] Qwen3.5 0.8B GGUF modelini fiziksel Android cihazda açıp yanıt üretimini doğrulama.
 - [ ] Üretimi durdurma ve bellek baskısı / uygulama arka planı yönetimi.
+- [x] Android konuşma tanıma için daha kısa sessizlik bitiş ipuçları eklendi (tanıma sağlayıcısına göre etkisi değişebilir).
+- [x] Sohbet öncesi gereksiz geçmiş yenileme sorgusu kaldırıldı; bağlam penceresi 12'den 8 mesaja indirildi.
+- [x] JARVIS sistem talimatı ve yanıt temizleyicisi Thinking Process / Analysis metnini kullanıcıya göstermemek üzere güçlendirildi.
 - [ ] whisper.rn ses tanıma.
 - [ ] Piper / Sherpa-ONNX Türkçe seslendirme.
 - [ ] Not dışındaki görev, bildirim ve hatırlatıcı arayüzleri.
@@ -32,4 +35,4 @@
 - [ ] iOS imzalama ve cihaz testi.
 
 ## Test ve dürüstlük notu
-Son değişikliklerle llama.rn native bağımlılığı eklendi. GitHub Actions yalnızca TypeScript ve Expo yapılandırma kontrollerini yapar; native Android derlemesi ve fiziksel cihaz testi henüz yapılmadı. Bu nedenle yerel model üretimi kod düzeyinde bağlandı, cihazda çalıştığı henüz kanıtlanmadı. Yerel LLM, Whisper ve TTS henüz uygulamaya bağlanmadı.
+Son doğrulamada GitHub Actions Android release APK derlemesi başarıyla tamamlandı ve 94.6 MB APK artefaktı üretildi. TypeScript/Expo kontrolleri de başarılı. Bu, native paketin derlendiğini kanıtlar; Qwen modelinin Omix X7 üzerinde açıldığını, ses tanımanın gecikmesini veya uzun süreli kararlılığı kanıtlamaz. Android ses tanıma gecikmesi için daha kısa sessizlik bitiş ipuçları eklendi; cihazın konuşma tanıma sağlayıcısı bu ipuçlarını yok sayabilir. Türkçe TTS expo-speech ile bağlıdır. Fiziksel cihaz testi hâlâ gereklidir. Whisper tabanlı yerel STT ve Piper/Sherpa-ONNX TTS henüz bağlı değildir.
